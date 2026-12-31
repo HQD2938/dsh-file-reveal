@@ -2,7 +2,7 @@
 
 Open local files from [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) chats, including existing Markdown links like `[photo](file:///Users/example/old%20photo.jpg)`. No changes to messages or agent instructions are needed.
 
-A small, dependency-free DSH plugin: it declares a `dsh.bundle` manifest, so it installs like any other DSH plugin. Verified on **DSH Desktop 0.2.0-rc.2** (Windows).
+This dependency-free plugin uses the standard `dsh.bundle` manifest. The macOS file-link flow was tested on **DSH Desktop 0.4.0-rc.1**. The original Windows release was tested on **0.2.0-rc.2**.
 
 中文说明在下方：[中文](#中文).
 
@@ -32,7 +32,7 @@ Recognised tokens: Windows absolute paths (`D:\...`), UNC paths (`\\server\share
 
 ## Requirements
 
-- A DSH **desktop** build (the native file-manager command must exist), tested against `0.2.0-rc.2`.
+- A DSH **desktop** build with native file actions.
 - No npm dependencies, no build step, no network access.
 
 ## Install
@@ -74,7 +74,7 @@ dsh-file-reveal/
   cordis.patch.yml      # inserts the plugin row into the profile composition
   lib/index.js          # host half: empty on purpose (the host already owns the native APIs)
   lib/client.js         # browser half: hand-written DSH client module, zero deps, no build
-  test/parse.test.mjs   # unit tests for the pure path rules (node --test)
+  test/parse.test.mjs   # path, gesture and Host integration tests with stubs
 ```
 
 ## Privacy
@@ -91,7 +91,7 @@ MIT
 
 可以直接点击历史对话里的本地链接，例如 `[照片](file:///Users/example/old%20photo.jpg)`。无需改写消息或添加全局指令。
 
-DSH 插件（声明了 `dsh.bundle`，可像普通插件一样安装）。验证版本：**DSH Desktop 0.2.0-rc.2（Windows）**。
+本插件使用标准 `dsh.bundle` 清单。已在 **macOS 版 DSH Desktop 0.4.0-rc.1** 实测旧消息的本地文件链接。原版在 **Windows 版 0.2.0-rc.2** 上验证过。
 
 ## 行为
 
@@ -134,7 +134,7 @@ dsh plugin --profile desktop add /absolute/path/to/dsh-file-reveal
 
 - 只处理**对话区**内可识别的路径 token（行内代码、文件提及按钮、本地文件链接）；代码块与输入框不处理。
 - 行内代码只有文件名时（如 `README.md`）不处理。链接有明确目标时可识别单独的文件名。
-- 相对路径依赖当前会话的 cwd；没有工作目录的会话会提示改用绝对路径。
+- 相对路径需要当前会话的工作目录。无法取得工作目录时，保留原点击行为。
 - 页面结构（`data-conversation-*` 属性、头部槽名）随 DSH 版本可能变化；大版本升级后请回归一次。
 - 打开/定位依赖桌面 Host；不支持时隐藏图标，保留原点击行为。DSH 0.4 上远程执行的会话也保留原行为。
 

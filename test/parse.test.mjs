@@ -1,9 +1,9 @@
-// Unit tests for the pure path rules inside lib/client.js.
+// Path rules and delegated file actions in lib/client.js.
 //
 // The browser half is a hand-written DSH client module: it is not an ES module
 // (the loader executes `window.__ModuleLoader__.load`), so the test reads the
 // file as text, runs it in a VM with a stub loader, and reaches the exported
-// `__test` seam. No DOM is needed for these rules.
+// `__test` seam. The event tests below supply a small DOM and Host stub.
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import test from 'node:test'
@@ -227,12 +227,14 @@ async function mount({ legacy = false, available = true } = {}) {
   const plugin = captured.factory(() => reactStub)
   plugin.apply(ctx)
   await Promise.resolve()
-  function gesture(href, options = {}) {
+  function gesture(href, { fileButton = false, inComposer = false, ...options } = {}) {
+    const selectors = [fileButton ? 'button' : 'a', 'code', '[data-conversation-region="chat"]', '[data-conversation-session]']
     const target = {
       textContent: '/unrelated/label.jpg',
-      getAttribute: key => key === 'href' ? href : 'current-session',
-      closest: selector => ['a', 'code', '[data-conversation-region="chat"]', '[data-conversation-session]'].includes(selector) ? target : null,
+      getAttribute: key => key === 'href' ? href : key === 'data-conversation-session' ? 'current-session' : null,
+      closest: selector => selectors.includes(selector) || (inComposer && selector.includes('composer')) ? target : null,
     }
+    if (fileButton) target[Symbol('dsh.markdownNodeMeta')] = { kind: 'link', url: href }
     let handled = false
     listeners.get(options.kind || 'click')({
       target, button: 0, clientX: 40, clientY: 50, isTrusted: true,
@@ -262,10 +264,20 @@ test('DSH 0.4 opens the original file URL, reveals it and passes its path to the
   dispose()
 })
 
-test('leave web links, modified clicks, remote sessions and unavailable Hosts alone', async () => {
+test('title-less DSH image buttons use the destination and retain their own context menu', async () => {
+  const { calls, gesture, dispose } = await mount()
+  const href = 'assets/photo%20one.jpg'
+  assert.ok(gesture(href, { fileButton: true }))
+  assert.equal(gesture(href, { fileButton: true, kind: 'contextmenu' }), false)
+  assert.equal(gesture('https://example.org/photo.jpg', { fileButton: true }), false)
+  assert.deepEqual(calls, [{ path: '/work/current/assets/photo one.jpg' }])
+  dispose()
+})
+
+test('leave web links, the composer, modified clicks, remote sessions and unavailable Hosts alone', async () => {
   const { calls, gesture, session, dispose } = await mount()
   assert.equal(gesture('https://example.org/'), false)
-  for (const options of [{ metaKey: true }, { ctrlKey: true }, { shiftKey: true }, { isTrusted: false }]) {
+  for (const options of [{ metaKey: true }, { ctrlKey: true }, { shiftKey: true }, { isTrusted: false }, { inComposer: true }]) {
     assert.equal(gesture('file:///tmp/a.png', options), false)
   }
   session.host = { id: 'other-machine' }
